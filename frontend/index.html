@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bypass sfl.gl</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #0f1115;
+      color: #e6e6e6;
+      display: flex;
+      min-height: 100vh;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      width: 100%;
+      max-width: 720px;
+      background: #171a21;
+      border: 1px solid #2a2f3a;
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.45);
+    }
+    h1 { margin: 0 0 8px; font-size: 1.6rem; }
+    p.sub { margin: 0 0 20px; color: #9aa4b2; font-size: 0.95rem; }
+    label { display: block; font-size: 0.85rem; color: #9aa4b2; margin-bottom: 6px; }
+    input[type="text"] {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid #2a2f3a;
+      background: #0f1115;
+      color: #e6e6e6;
+      font-size: 0.95rem;
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: #4f8cff; }
+    .row { display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
+    button {
+      padding: 12px 18px;
+      border-radius: 10px;
+      border: none;
+      background: #4f8cff;
+      color: white;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.95rem;
+    }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    button.secondary { background: #2a2f3a; color: #e6e6e6; }
+    .result {
+      margin-top: 20px;
+      padding: 16px;
+      border-radius: 12px;
+      background: #0f1115;
+      border: 1px solid #2a2f3a;
+      word-break: break-all;
+      display: none;
+    }
+    .result a { color: #7fb0ff; }
+    .log {
+      margin-top: 16px;
+      background: #0b0d11;
+      border: 1px solid #2a2f3a;
+      border-radius: 12px;
+      padding: 12px;
+      max-height: 240px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      color: #b8c0cc;
+      white-space: pre-wrap;
+      display: none;
+    }
+    .status { margin-top: 12px; font-size: 0.9rem; color: #9aa4b2; }
+    .error { color: #ff6b6b; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Bypass sfl.gl</h1>
+    <p class="sub">Tempel tautan sfl.gl, lalu proses sampai mendapatkan URL akhir.</p>
+
+    <label for="url">Tautan sfl.gl</label>
+    <input id="url" type="text" placeholder="https://sfl.gl/ContohLink" autocomplete="off" />
+
+    <div class="row">
+      <button id="proses">Proses Bypass</button>
+      <button id="bersihkan" class="secondary">Bersihkan</button>
+    </div>
+
+    <div id="status" class="status"></div>
+    <div id="hasil" class="result"></div>
+    <div id="log" class="log"></div>
+  </div>
+
+  <script>
+    // NANTI UBAH BAGIAN INI SETELAH BACKEND RENDER JADI
+    const API_BASE = "https://GANTI-DENGAN-URL-RENDER-KAMU.onrender.com";
+
+    const inputUrl = document.getElementById("url");
+    const btnProses = document.getElementById("proses");
+    const btnBersihkan = document.getElementById("bersihkan");
+    const statusEl = document.getElementById("status");
+    const hasilEl = document.getElementById("hasil");
+    const logEl = document.getElementById("log");
+
+    function tampilkanLog(lines) {
+      logEl.style.display = "block";
+      logEl.textContent = lines.join("\n");
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    async function proses() {
+      const url = inputUrl.value.trim();
+      if (!url) {
+        statusEl.textContent = "Masukkan tautan terlebih dahulu.";
+        statusEl.className = "status error";
+        return;
+      }
+      btnProses.disabled = true;
+      statusEl.textContent = "Memproses, mohon tunggu...";
+      statusEl.className = "status";
+      hasilEl.style.display = "none";
+      logEl.style.display = "none";
+
+      try {
+        const resp = await fetch(`${API_BASE}/bypass`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: url })
+        });
+        const data = await resp.json();
+
+        if (data.log) tampilkanLog(data.log);
+
+        if (data.status === "success" && data.final_url) {
+          statusEl.textContent = "Berhasil.";
+          statusEl.className = "status";
+          hasilEl.style.display = "block";
+          hasilEl.innerHTML = `URL akhir: <a href="${data.final_url}" target="_blank" rel="noopener">${data.final_url}</a>`;
+        } else {
+          statusEl.textContent = "Gagal memproses tautan.";
+          statusEl.className = "status error";
+        }
+      } catch (err) {
+        statusEl.textContent = "Terjadi kesalahan koneksi ke backend.";
+        statusEl.className = "status error";
+        tampilkanLog([String(err)]);
+      } finally {
+        btnProses.disabled = false;
+      }
+    }
+
+    btnProses.addEventListener("click", proses);
+    btnBersihkan.addEventListener("click", () => {
+      inputUrl.value = "";
+      statusEl.textContent = "";
+      hasilEl.style.display = "none";
+      logEl.style.display = "none";
+    });
+    inputUrl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") proses();
+    });
+  </script>
+</body>
+</html>
